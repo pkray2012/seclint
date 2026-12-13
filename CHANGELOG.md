@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.1 — 2026-12-14
+
+- Vendor sync: `composelint` 0.1.0 + its accuracy pass. `/etc/localtime`,
+  `/etc/hostname` and the other standard single-file mounts are no longer
+  reported as host secrets, and the "no `user:`" note now says what it means
+  (the uid is inherited from the image, so it moves when the tag moves).
+- 38 tests upstream; the dispatcher needed no change, which is the point of
+  keeping engines out of process.
+
 ## 0.3.0 — 2026-12-14
 
 **Two formats now get three opinions, not one.**
