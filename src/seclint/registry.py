@@ -49,6 +49,16 @@ class Engine:
 
 ENGINES: tuple[Engine, ...] = (
     Engine(
+        name="secrets",
+        module="secretsweep",
+        patterns=(),
+        description="Credential sweep over every text file: token shapes, entropy, placeholders",
+        command=("scan", "{path}", "--sarif", "{sarif}"),
+        scope="dir",
+        category="secrets",
+        upstream="https://github.com/xuange-hu/secretsweep",
+    ),
+    Engine(
         name="dockerfile",
         module="layerlint",
         patterns=("Dockerfile", "Dockerfile.*", "*.Dockerfile", "Containerfile"),

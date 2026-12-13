@@ -40,7 +40,9 @@ def findings_rows(findings: list[dict]) -> list[dict]:
     return rows
 
 
-def to_text(document: dict, engine_rows: list[dict], version: str, matched: int, considered: int) -> str:
+def to_text(
+    document: dict, engine_rows: list[dict], version: str, matched: int, considered: int, suppressed: int = 0
+) -> str:
     rows = findings_rows(document["runs"][0]["results"])
     summary = summarise(document)
     out: list[str] = []
@@ -59,7 +61,7 @@ def to_text(document: dict, engine_rows: list[dict], version: str, matched: int,
         return "\n".join(out)
 
     current = None
-    rule_width = _width([row["rule"] for row in rows]) + 2
+    rule_width = min(_width([row["rule"] for row in rows]), 14) + 2
     for row in rows:
         if row["uri"] != current:
             current = row["uri"]
@@ -82,10 +84,12 @@ def to_text(document: dict, engine_rows: list[dict], version: str, matched: int,
         f"({levels['error']} error, {levels['warning']} warning, {levels['note']} note) · "
         f"{summary['corroborated']} corroborated · max {summary['max_level']}"
     )
+    if suppressed:
+        out.append(f"{suppressed} accepted by the baseline, not reported")
     return "\n".join(out)
 
 
-def to_json(document: dict, engine_rows: list[dict], version: str) -> dict:
+def to_json(document: dict, engine_rows: list[dict], version: str, suppressed: int = 0) -> dict:
     rows = findings_rows(document["runs"][0]["results"])
     summary = summarise(document)
     return {
@@ -97,6 +101,7 @@ def to_json(document: dict, engine_rows: list[dict], version: str) -> dict:
             "corroborated": summary["corroborated"],
             "max_level": summary["max_level"],
             "files": len(summary["files"]),
+            "suppressed": suppressed,
         },
         "engines": engine_rows,
         "findings": rows,

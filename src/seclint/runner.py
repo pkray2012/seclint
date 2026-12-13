@@ -12,6 +12,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -104,9 +105,31 @@ def _anchor(document: dict, path: Path, scope: str) -> None:
                     artifact["uri"] = str(path)
 
 
-def _command(engine: Engine, target: Path) -> list[str]:
+def _command(engine: Engine, target: Path, sarif_path: Path) -> list[str]:
     """Build the argv for one engine invocation from its registry template."""
-    return [sys.executable, "-m", engine.module, *(part.replace("{path}", str(target)) for part in engine.command)]
+    replacements = {"{path}": str(target), "{sarif}": str(sarif_path)}
+    argv = []
+    for part in engine.command:
+        for placeholder, value in replacements.items():
+            part = part.replace(placeholder, value)
+        argv.append(part)
+    return [sys.executable, "-m", engine.module, *argv]
+
+
+def _writes_sarif_to_file(engine: Engine) -> bool:
+    """Some engines only offer ``--sarif PATH``, writing the report themselves."""
+    return any("{sarif}" in part for part in engine.command)
+
+
+def _distinct_files(document: dict | None) -> int:
+    seen = set()
+    for run in (document or {}).get("runs", []) or []:
+        for result in run.get("results", []) or []:
+            for location in result.get("locations", []) or []:
+                uri = (location.get("physicalLocation", {}) or {}).get("artifactLocation", {}).get("uri")
+                if uri:
+                    seen.add(uri)
+    return len(seen)
 
 
 def run_engine(engine: Engine, files: list[Path], root: Path | None = None, timeout: float = 120.0) -> EngineRun:
@@ -130,23 +153,30 @@ def run_engine(engine: Engine, files: list[Path], root: Path | None = None, time
     errors: list[str] = []
 
     for path in targets:
-        command = _command(engine, path)
-        try:
-            result = subprocess.run(
-                command,
-                capture_output=True,
-                text=True,
-                env=_env(),
-                timeout=timeout,
-            )
-        except subprocess.TimeoutExpired:
-            errors.append(f"{path.name}: timeout after {timeout:.0f}s")
-            continue
-        document = _extract_json(result.stdout)
-        if document is None:
-            detail = (result.stderr or result.stdout or "").strip().splitlines()
-            errors.append(f"{path.name}: {detail[0] if detail else 'no SARIF output'}")
-            continue
+        with tempfile.TemporaryDirectory() as scratch:
+            sarif_path = Path(scratch) / "report.sarif"
+            command = _command(engine, path, sarif_path)
+            try:
+                result = subprocess.run(
+                    command,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    env=_env(),
+                    timeout=timeout,
+                )
+            except subprocess.TimeoutExpired:
+                errors.append(f"{path.name}: timeout after {timeout:.0f}s")
+                continue
+            if _writes_sarif_to_file(engine):
+                document = _extract_json(sarif_path.read_text(encoding="utf-8")) if sarif_path.exists() else None
+            else:
+                document = _extract_json(result.stdout)
+            if document is None:
+                detail = (result.stderr or result.stdout or "").strip().splitlines()
+                errors.append(f"{path.name}: {detail[0] if detail else 'no SARIF output'}")
+                continue
         _anchor(document, path, engine.scope)
         if merged is None:
             merged = document
@@ -154,12 +184,17 @@ def run_engine(engine: Engine, files: list[Path], root: Path | None = None, time
             for run in document.get("runs", []):
                 merged.setdefault("runs", []).append(run)
 
+    if engine.scope == "dir":
+        counted = _distinct_files(merged) or len(files)
+    else:
+        counted = len(files)
+
     return EngineRun(
         engine=engine,
         run=merged,
         error="; ".join(errors) if errors else None,
         duration=time.perf_counter() - started,
-        file_count=len(files) if engine.scope != "dir" else len(files),
+        file_count=counted,
     )
 
 

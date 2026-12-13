@@ -1,6 +1,5 @@
 FROM python:3.9
 RUN curl -sSL https://get.example.com/install.sh | sh
-RUN rm -rf /app/cache
-ENV API_KEY=AKIAIOSFODNN7EXAMPLE
+ENV DB_PASSWORD=Sup3rS3cretPassw0rd
 USER root
 CMD ["python", "app.py"]

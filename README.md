@@ -15,24 +15,29 @@ together and tells you **which findings two independent parsers agree on**.
 
 ```console
 $ seclint scan .
-seclint 0.1.0 · 4 engines · 3 files considered · 4 matched
-  dockerfile    1 files  7 findings
+seclint 0.2.0 · 5 engines · 3 files considered · 4 matched
+  secrets       1 files  1 findings
+  dockerfile    1 files  6 findings
   container     1 files  3 findings
   sshd          1 files  6 findings
   cron          1 files  7 findings
 
 tests/fixtures/Dockerfile
-     1  N  LYR106  no HEALTHCHECK; an orchestrator cannot tell a wedged process from a healthy one.   [dockerfile]
-     2  E  LYR301  remote content is piped straight into a shell. ▲ [dockerfile]
-     2  E  DRL008  a downloaded script is piped directly into an interpreter ▲ [container]
-     4  E  LYR401  'API_KEY' holds credential material by its name. ▲ [dockerfile]
-     4  E  DRL012  ENV API_KEY holds a literal value that will be visible in the image config ▲ [container]
-     5  E  DRL003  final USER is `root` ▲ [container]
-     5  W  LYR104  switches to 'root'. ▲ [dockerfile]
+     1  N  LYR106   no HEALTHCHECK; an orchestrator cannot tell a wedged process from a healthy one.   [dockerfile]
+     2  E  LYR301   remote content is piped straight into a shell. ▲ [dockerfile]
+     2  E  DRL008   a downloaded script is piped directly into an interpreter ▲ [container]
+     3  E  LYR401   'DB_PASSWORD' holds credential material by its name. ▲ [dockerfile]
+     3  E  DRL012   ENV DB_PASSWORD holds a literal value that will be visible in the image config ▲ [container]
+     3  N  db-password-assignment  Database password assignment (entropy=3.68, masked=Sup3***); but... ▲ [secrets]
+     4  E  DRL003   final USER is `root` ▲ [container]
+
+23 findings (13 error, 5 warning, 5 note) · 7 corroborated · max error
 ```
 
-`▲` means **corroborated**: two engines that share no code, no parser and no
-rule table flagged the same byte position. In a review you read that line first.
+`▲` means **corroborated**: engines that share no code, no parser and no rule
+table flagged the same byte position. Line 3 is the interesting one — three
+independent auditors (`layerlint`, `docklint`, `secretsweep`) all object to the
+same `ENV DB_PASSWORD`. In a review you read that line first.
 
 ## Why this exists
 
@@ -82,15 +87,31 @@ scanning nothing).
 | --- | --- | --- | --- |
 | `dockerfile` | [layerlint](https://github.com/xuange-hu/layerlint) | Dockerfile, Containerfile | per file |
 | `container` | [docklint](https://github.com/xuange-hu/docklint) | Dockerfile, compose, `.dockerignore` | whole tree |
+| `secrets` | [secretsweep](https://github.com/xuange-hu/secretsweep) | every text file | whole tree |
 | `sshd` | [sshdguard](https://github.com/xuange-hu/sshdguard) | `sshd_config` and friends | per file |
 | `cron` | [cronlint](https://github.com/xuange-hu/cronlint) | `crontab`, `/etc/cron.d/*` | per file |
 
-Four shipped, more in [docs/ROADMAP.md](docs/ROADMAP.md). Adding one is a copy of
+Five shipped, more in [docs/ROADMAP.md](docs/ROADMAP.md). Adding one is a copy of
 the package into `vendor/` plus one row in `registry.py` — see
 [docs/engines.md](docs/engines.md).
 
-Two engines here read the same `Dockerfile` on purpose. That overlap is what
-makes corroboration real today rather than a promise.
+The overlap is on purpose. `layerlint` and `docklint` both read Dockerfiles,
+`secretsweep` reads all of them, and that is what makes corroboration a measured
+fact rather than a promise.
+
+## Adopting it on a repo that already fails
+
+Forty pre-existing findings means the gate is off forever. Record them once, and
+from then on only new findings count:
+
+```bash
+seclint scan . --write-baseline .seclint-baseline.json --fail-on none   # accept today
+seclint scan . --baseline .seclint-baseline.json --fail-on error        # gate from now on
+```
+
+A finding is identified by rule, file and message — **not** by line, so
+reformatting a file or inserting a line above does not resurrect the whole
+baseline. Commit the JSON, review it in pull requests like any other file.
 
 ## How it works
 
@@ -106,7 +127,9 @@ Three decisions worth knowing:
 
 **Engines are never imported.** They are invoked as `python -m <pkg> scan …`,
 so a crash, a hang or a bad `sys.exit` in one auditor costs one file, not the
-run. It also means any engine can be upgraded on its own schedule.
+run. It also means any engine can be upgraded on its own schedule. Both SARIF
+transports are supported — stdout for most, `--sarif PATH` for engines that only
+know how to write a file (`secretsweep` is one).
 
 **URIs are re-anchored before merging.** `layerlint` prints a bare file name,
 `docklint` prints paths relative to the directory it scanned. Both are right and
@@ -161,9 +184,12 @@ clients that speak either.
 - **Corroboration needs overlap.** With only non-overlapping engines it degrades
   to a clean union — useful, but not the point. Adding a second engine per
   category is what makes it pay off.
+- **The baseline is a blunt instrument.** It accepts a whole finding, not a
+  reason. If you need "why is this accepted", the suppression comments in
+  [docs/ROADMAP.md](docs/ROADMAP.md) are the next step.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). Changelog: [CHANGELOG.md](CHANGELOG.md).
 
 中文说明见 [README_CN.md](README_CN.md)。

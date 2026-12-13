@@ -12,19 +12,24 @@
 
 ```console
 $ seclint scan .
-seclint 0.1.0 · 4 engines · 3 files considered · 4 matched
-  dockerfile    1 files  7 findings
+seclint 0.2.0 · 5 engines · 3 files considered · 4 matched
+  secrets       1 files  1 findings
+  dockerfile    1 files  6 findings
   container     1 files  3 findings
   sshd          1 files  6 findings
   cron          1 files  7 findings
 
 tests/fixtures/Dockerfile
-     2  E  LYR301  remote content is piped straight into a shell. ▲ [dockerfile]
-     2  E  DRL008  a downloaded script is piped directly into an interpreter ▲ [container]
+     2  E  LYR301   remote content is piped straight into a shell. ▲ [dockerfile]
+     2  E  DRL008   a downloaded script is piped directly into an interpreter ▲ [container]
+     3  E  LYR401   'DB_PASSWORD' holds credential material by its name. ▲ [dockerfile]
+     3  E  DRL012   ENV DB_PASSWORD holds a literal value that will be visible in the image config ▲ [container]
+     3  N  db-password-assignment  Database password assignment (entropy=3.68) ▲ [secrets]
 ```
 
-`▲` 表示**互证（corroborated）**：两个不共享任何代码、解析器和规则表的引擎，指向了同一个
-字节位置。评审时先看这一行。
+`▲` 表示**互证（corroborated）**：不共享任何代码、解析器和规则表的引擎，指向了同一个字节
+位置。第 3 行是最有意思的——`layerlint`、`docklint`、`secretsweep` 三个互相独立的审计器
+同时反对同一个 `ENV DB_PASSWORD`。评审时先看这一行。
 
 ## 为什么不直接用 checkov / trivy
 
@@ -68,19 +73,33 @@ seclint mcp                                      # stdio 上的 MCP server
 | --- | --- | --- | --- |
 | `dockerfile` | layerlint | Dockerfile、Containerfile | 单文件 |
 | `container` | docklint | Dockerfile、compose、`.dockerignore` | 整棵树 |
+| `secrets` | secretsweep | 所有文本文件 | 整棵树 |
 | `sshd` | sshdguard | `sshd_config` 及其变体 | 单文件 |
 | `cron` | cronlint | `crontab`、`/etc/cron.d/*` | 单文件 |
 
-已接入 4 个，路线见 [docs/ROADMAP.md](docs/ROADMAP.md)。新增一个引擎 = 把包复制进
+已接入 5 个，路线见 [docs/ROADMAP.md](docs/ROADMAP.md)。新增一个引擎 = 把包复制进
 `vendor/` + 在 `registry.py` 加一行，见 [docs/engines.md](docs/engines.md)。
 
-其中 `dockerfile` 与 `container` 都读 Dockerfile，这个重叠是故意的：它让"互证"今天是真
-实功能，而不是一句承诺。
+重叠是故意的：`layerlint` 与 `docklint` 都读 Dockerfile，`secretsweep` 读所有文件，这让
+"互证"是实测结果，而不是一句承诺。
+
+## 在"已经一堆问题"的仓库上落地
+
+存量 40 条问题意味着门禁永远开不起来。把它们记录一次，之后只看新增：
+
+```bash
+seclint scan . --write-baseline .seclint-baseline.json --fail-on none   # 接受现状
+seclint scan . --baseline .seclint-baseline.json --fail-on error        # 从此只看新增
+```
+
+指纹由"规则 + 文件 + 消息"组成，**不含行号**，所以格式化或插入几行不会让整个 baseline 复活。
+把这个 JSON 提交进仓，像其他文件一样在 PR 里审阅。
 
 ## 三个关键设计
 
 **引擎从不被 import。** 一律用 `python -m <pkg> scan …` 调起子进程，一个审计器崩溃、卡死
-或乱 `sys.exit`，代价是一个文件，而不是整次扫描；同时每个引擎可以独立升级。
+或乱 `sys.exit`，代价是一个文件，而不是整次扫描；同时每个引擎可以独立升级。两种 SARIF
+传输都支持：多数引擎打到 stdout，只会写文件的（如 `secretsweep` 的 `--sarif PATH`）走临时文件。
 
 **合并前先重锚 URI。** `layerlint` 输出裸文件名，`docklint` 输出相对扫描目录的路径，两者
 都对，也都不能直接合并。调度器用"实际传进去的路径"重写所有 URI。少了这一步，互证会静默
@@ -98,4 +117,4 @@ seclint mcp                                      # stdio 上的 MCP server
 
 ## 许可
 
-MIT，见 [LICENSE](LICENSE)。English: [README.md](README.md)。
+MIT，见 [LICENSE](LICENSE)；变更记录见 [CHANGELOG.md](CHANGELOG.md)。English: [README.md](README.md)。

@@ -11,7 +11,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import registry, report, runner
+from . import baseline, registry, report, runner
 from .__about__ import __version__
 from .discover import plan
 from .sarif import merge, relativize
@@ -64,13 +64,23 @@ def command_scan(args: argparse.Namespace) -> int:
     documents = [(item.engine.name, relativize(item.run, Path.cwd())) for item in runs if item.run]
     document = merge(documents, version=__version__)
 
+    suppressed = 0
+    if args.write_baseline:
+        written = baseline.write(Path(args.write_baseline), document)
+        if not args.quiet:
+            print(f"seclint: accepted {written} findings into {args.write_baseline}", file=sys.stderr)
+    if args.baseline:
+        if not Path(args.baseline).exists() and not args.quiet:
+            print(f"seclint: no baseline at {args.baseline}, nothing suppressed", file=sys.stderr)
+        suppressed = baseline.apply(document, baseline.load(Path(args.baseline)))
+
     rows = _engine_rows(runs)
     if args.format == "sarif":
         text = json.dumps(document, indent=2, ensure_ascii=False)
     elif args.format == "json":
         text = json.dumps(report.to_json(document, rows, __version__), indent=2, ensure_ascii=False)
     else:
-        text = report.to_text(document, rows, __version__, matched, considered)
+        text = report.to_text(document, rows, __version__, matched, considered, suppressed)
 
     if args.output:
         Path(args.output).write_text(text + "\n", encoding="utf-8")
@@ -145,6 +155,8 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--exclude", action="append", default=[], metavar="SUBSTRING", help="skip paths containing this")
     scan.add_argument("--jobs", type=int, default=4, help="engines to run in parallel")
     scan.add_argument("--timeout", type=float, default=120.0, help="per-file timeout in seconds")
+    scan.add_argument("--baseline", metavar="FILE", help="accept the findings recorded in this file and report only what is new")
+    scan.add_argument("--write-baseline", metavar="FILE", help="record the current findings as accepted")
     scan.add_argument("-o", "--output", help="write the report to a file instead of stdout")
     scan.add_argument("--quiet", action="store_true", help="write nothing, exit code only")
     scan.set_defaults(func=command_scan)
