@@ -32,12 +32,15 @@ jobs:
 
       - name: Run the suite
         env:
-          PYTHONPATH: src:vendor
+          PYTHONPATH: src${{ runner.os == 'Windows' && ';' || ':' }}vendor
         run: python -m unittest discover -s tests -v
 
   selfscan:
     name: self-scan the repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@v4
 
