@@ -47,6 +47,8 @@ read the corroborated lines first, and the 13 notes last.
 
 ## Why this exists
 
+Full argument, including what this tool does *not* do better than trivy or checkov: [docs/WHY.md](docs/WHY.md).
+
 Rule quality is a solved-ish problem — `checkov`, `trivy`, `gitleaks` and
 `zizmor` are excellent. What is still missing is the **last mile**:
 
