@@ -20,8 +20,9 @@ it, not by what is easiest.
 
 - [x] **Wider overlap.** Compose joined Dockerfile in having three engines that
   can triangulate on one line (`docklint`, `composelint`, `secretsweep`).
-- [ ] **`tlslint` on nginx/caddy configs and `envlint` on `.env` files**, so the
-  remaining categories get the same treatment.
+- [x] **`tlslint` on certificates** (`*.pem`, `*.crt`, `*.der`), offline.
+- [ ] **`envlint` on `.env` files**, so the remaining category gets the same
+  treatment.
 - [ ] **Inline suppression comments.** `# seclint: ignore CRN023 -- reason`,
   with the reason required and the suppression counted in the summary so it
   cannot rot silently.

@@ -15,24 +15,28 @@ together and tells you **which findings two independent parsers agree on**.
 
 ```console
 $ seclint scan .
-seclint 0.3.0 · 6 engines · 4 files considered · 6 matched
+seclint 0.4.0 · 7 engines · 5 files considered · 7 matched
   secrets       2 files   2 findings
   dockerfile    1 files   6 findings
   container     2 files  10 findings
   compose       1 files   8 findings
+  tls           1 files   4 findings
   sshd          1 files   6 findings
   cron          1 files   7 findings
 
 tests/fixtures/docker-compose.yml
      4  E  DRC001   service `api` is privileged: all capabilities and host devices ▲ [container]
      4  E  CMP001   `privileged: true` gives the container every capability and every host device ▲ [compose]
-     6  E  DRC004   service `api` mounts the Docker socket; that is root on the host ▲ [container]
-     6  E  CMP002   the host runtime socket is mounted (/var/run/docker.sock) ▲ [compose]
      8  E  DRC007   service `api` sets DB_PASSWORD to a literal value ▲ [container]
      8  E  CMP009   `DB_PASSWORD` holds a literal secret in the compose file ▲ [compose]
      8  N  db-password-assignment  Database password assignment (entropy=3.68) ▲ [secrets]
 
-39 findings (19 error, 7 warning, 13 note) · 22 corroborated · max error
+tests/fixtures/leaf.pem
+     1  E  TLS026   The certificate has no subjectAltName ▲ [tls]
+     1  E  TLS029   The certificate is self-signed ▲ [tls]
+     1  E  TLS036   The leaf certificate is marked as a CA ▲ [tls]
+
+43 findings (22 error, 7 warning, 14 note) · 22 corroborated · max error
 ```
 
 `▲` means **corroborated**: engines that share no code, no parser and no rule
@@ -91,10 +95,11 @@ scanning nothing).
 | `container` | [docklint](https://github.com/xuange-hu/docklint) | Dockerfile, compose, `.dockerignore` | whole tree |
 | `compose` | [composelint](https://github.com/xuange-hu/composelint) | `docker-compose*.yml`, `compose*.yml` | per file |
 | `secrets` | [secretsweep](https://github.com/xuange-hu/secretsweep) | every text file | whole tree |
+| `tls` | [tlslint](https://github.com/xuange-hu/tlslint) | `*.pem`, `*.crt`, `*.der` | per file |
 | `sshd` | [sshdguard](https://github.com/xuange-hu/sshdguard) | `sshd_config` and friends | per file |
 | `cron` | [cronlint](https://github.com/xuange-hu/cronlint) | `crontab`, `/etc/cron.d/*` | per file |
 
-Six shipped, more in [docs/ROADMAP.md](docs/ROADMAP.md). Adding one is a copy of
+Seven shipped, more in [docs/ROADMAP.md](docs/ROADMAP.md). Adding one is a copy of
 the package into `vendor/` plus one row in `registry.py` — see
 [docs/engines.md](docs/engines.md).
 

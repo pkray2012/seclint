@@ -31,7 +31,7 @@ class Scan(unittest.TestCase):
     def test_text_report_names_every_engine(self):
         finished = run("scan", str(FIXTURES), "--fail-on", "none")
         self.assertEqual(finished.returncode, 0, finished.stderr)
-        for engine in ("dockerfile", "container", "compose", "secrets", "sshd", "cron"):
+        for engine in ("dockerfile", "container", "compose", "tls", "secrets", "sshd", "cron"):
             self.assertIn(engine, finished.stdout)
 
     def test_exit_code_follows_fail_on(self):
@@ -42,7 +42,7 @@ class Scan(unittest.TestCase):
         finished = run("scan", str(FIXTURES), "--format", "json", "--fail-on", "none")
         payload = json.loads(finished.stdout)
         self.assertGreater(payload["summary"]["total"], 0)
-        self.assertEqual({row["engine"] for row in payload["engines"]}, {"dockerfile", "container", "compose", "secrets", "sshd", "cron"})
+        self.assertEqual({row["engine"] for row in payload["engines"]}, {"dockerfile", "container", "compose", "tls", "secrets", "sshd", "cron"})
         first = payload["findings"][0]
         self.assertTrue({"engine", "rule", "level", "uri", "line", "message"} <= set(first))
 
@@ -108,7 +108,7 @@ class Engines(unittest.TestCase):
     def test_engine_list_includes_patterns(self):
         payload = json.loads(run("engines", "--json").stdout)
         names = {row["name"] for row in payload}
-        self.assertEqual(names, {"dockerfile", "container", "compose", "secrets", "sshd", "cron"})
+        self.assertEqual(names, {"dockerfile", "container", "compose", "tls", "secrets", "sshd", "cron"})
         self.assertTrue(all(row["installed"] for row in payload))
 
 

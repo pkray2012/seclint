@@ -87,6 +87,15 @@ ENGINES: tuple[Engine, ...] = (
         upstream="https://github.com/xuange-hu/composelint",
     ),
     Engine(
+        name="tls",
+        module="tlslint",
+        patterns=("*.pem", "*.crt", "*.cer", "*.der"),
+        description="Certificate audit: subjectAltName, expiry, CA bit, key size, chain",
+        command=("cert", "{path}", "--sarif", "{sarif}"),
+        category="tls",
+        upstream="https://github.com/xuange-hu/tlslint",
+    ),
+    Engine(
         name="sshd",
         module="sshdguard",
         patterns=("sshd_config", "sshd_config.*", "*sshd_config"),

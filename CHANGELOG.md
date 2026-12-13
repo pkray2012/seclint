@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 — 2026-12-14
+
+- `tls` engine: `tlslint` vendored, auditing `.pem` / `.crt` / `.der` without a
+  network connection. On the fixture leaf it reports three errors that a
+  certificate review would call by name: no subjectAltName, self-signed, and the
+  CA bit set on a leaf.
+- Vendor sync: `composelint` 0.2.0, which brings `--baseline` to the compose side
+  as well.
+- The `secrets` engine keeps reading key material; `tls` reads the certificate in
+  the same file. They are allowed to disagree — that is a different question.
+
 ## 0.3.1 — 2026-12-14
 
 - Vendor sync: `composelint` 0.1.0 + its accuracy pass. `/etc/localtime`,
