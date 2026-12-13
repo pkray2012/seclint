@@ -1,0 +1,172 @@
+"""Command line surface.
+
+``seclint scan .`` is the only command most people will ever type; the rest
+exist so that CI and agents can ask questions without parsing prose.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import registry, report, runner
+from .__about__ import __version__
+from .discover import plan
+from .sarif import merge, relativize
+
+FAIL_ON = ("note", "warning", "error", "none")
+
+
+def _engine_rows(runs: list[runner.EngineRun]) -> list[dict]:
+    rows = []
+    for item in runs:
+        results = []
+        rules = 0
+        if item.run:
+            for run in item.run.get("runs", []):
+                results.extend(run.get("results", []) or [])
+                rules = max(rules, len((run.get("tool", {}).get("driver", {}) or {}).get("rules", []) or []))
+        rows.append(
+            {
+                "engine": item.engine.name,
+                "package": item.engine.module,
+                "files": item.file_count,
+                "findings": len(results),
+                "rules": rules,
+                "duration": round(item.duration, 2),
+                "error": item.error,
+            }
+        )
+    return rows
+
+
+def command_scan(args: argparse.Namespace) -> int:
+    roots = [Path(item) for item in (args.paths or ["."])]
+    missing = [str(root) for root in roots if not root.exists()]
+    if missing:
+        print(f"seclint: no such path: {', '.join(missing)}", file=sys.stderr)
+        return 2
+
+    try:
+        engines = registry.select(args.only)
+    except KeyError as exc:
+        print(f"seclint: {exc.args[0]}", file=sys.stderr)
+        return 2
+
+    buckets, considered = plan(roots, engines, args.exclude or ())
+    matched = sum(len(files) for files in buckets.values())
+    root = roots[0] if len(roots) == 1 else Path.cwd()
+    root = root if root.is_dir() else root.parent
+    runs = runner.run_all(buckets, engines, root=root, jobs=args.jobs, timeout=args.timeout)
+
+    documents = [(item.engine.name, relativize(item.run, Path.cwd())) for item in runs if item.run]
+    document = merge(documents, version=__version__)
+
+    rows = _engine_rows(runs)
+    if args.format == "sarif":
+        text = json.dumps(document, indent=2, ensure_ascii=False)
+    elif args.format == "json":
+        text = json.dumps(report.to_json(document, rows, __version__), indent=2, ensure_ascii=False)
+    else:
+        text = report.to_text(document, rows, __version__, matched, considered)
+
+    if args.output:
+        Path(args.output).write_text(text + "\n", encoding="utf-8")
+        if not args.quiet:
+            print(f"wrote {args.output}")
+    elif not args.quiet:
+        print(text)
+
+    failures = [row for row in rows if row["error"]]
+    if failures and not args.quiet:
+        for row in failures:
+            print(f"seclint: {row['engine']}: {row['error']}", file=sys.stderr)
+
+    return report.exit_code(document, args.fail_on)
+
+
+def command_engines(args: argparse.Namespace) -> int:
+    rows = []
+    for engine in registry.ENGINES:
+        rows.append(
+            {
+                "name": engine.name,
+                "package": engine.module,
+                "category": engine.category,
+                "patterns": list(engine.patterns),
+                "description": engine.description,
+                "installed": runner.available(engine),
+                "upstream": engine.upstream,
+            }
+        )
+    if args.json:
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+        return 0
+    width = max(len(row["name"]) for row in rows)
+    for row in rows:
+        state = "ok" if row["installed"] else "missing"
+        print(f"{row['name'].ljust(width)}  {state:7}  {row['package']:12}  {', '.join(row['patterns'])}")
+        print(f"{' ' * width}  {row['description']}")
+    return 0
+
+
+def command_doctor(args: argparse.Namespace) -> int:
+    print(f"seclint {__version__} · python {sys.version.split()[0]}")
+    bad = 0
+    for engine in registry.ENGINES:
+        ok = runner.available(engine)
+        if not ok:
+            bad += 1
+        print(f"  {engine.name:12} {'ok' if ok else 'MISSING'}  {engine.module}")
+    return 1 if bad else 0
+
+
+def command_mcp(args: argparse.Namespace) -> int:
+    from .mcp_server import serve
+
+    return serve()
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="seclint",
+        description="Run every config auditor in the fleet and merge the evidence into one SARIF report.",
+    )
+    parser.add_argument("--version", action="version", version=f"seclint {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    scan = sub.add_parser("scan", help="audit files by extension and file name")
+    scan.add_argument("paths", nargs="*", help="files or directories (default: .)")
+    scan.add_argument("--format", choices=("text", "json", "sarif"), default="text")
+    scan.add_argument("--fail-on", choices=FAIL_ON, default="error", help="exit 1 at or above this level")
+    scan.add_argument("--only", action="append", default=[], metavar="ENGINE", help="restrict to these engines")
+    scan.add_argument("--exclude", action="append", default=[], metavar="SUBSTRING", help="skip paths containing this")
+    scan.add_argument("--jobs", type=int, default=4, help="engines to run in parallel")
+    scan.add_argument("--timeout", type=float, default=120.0, help="per-file timeout in seconds")
+    scan.add_argument("-o", "--output", help="write the report to a file instead of stdout")
+    scan.add_argument("--quiet", action="store_true", help="write nothing, exit code only")
+    scan.set_defaults(func=command_scan)
+
+    engines = sub.add_parser("engines", help="list the engines and what they claim")
+    engines.add_argument("--json", action="store_true")
+    engines.set_defaults(func=command_engines)
+
+    doctor = sub.add_parser("doctor", help="check that every engine imports")
+    doctor.set_defaults(func=command_doctor)
+
+    mcp = sub.add_parser("mcp", help="run the MCP server on stdio")
+    mcp.set_defaults(func=command_mcp)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

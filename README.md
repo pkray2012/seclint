@@ -1,0 +1,169 @@
+# seclint
+
+**One command that runs every config auditor you have and merges the evidence into one SARIF report.**
+
+[![CI](https://github.com/xuange-hu/seclint/actions/workflows/ci.yml/badge.svg)](https://github.com/xuange-hu/seclint/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![SARIF 2.1.0](https://img.shields.io/badge/output-SARIF%202.1.0-orange)](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)
+
+Your `Dockerfile`, your `sshd_config` and your `crontab` each deserve a specialist
+linter — and each already has one. What nobody has is the thing that runs them
+together and tells you **which findings two independent parsers agree on**.
+
+`seclint` is that dispatcher. One command, one report, one exit code for CI.
+
+```console
+$ seclint scan .
+seclint 0.1.0 · 4 engines · 3 files considered · 4 matched
+  dockerfile    1 files  7 findings
+  container     1 files  3 findings
+  sshd          1 files  6 findings
+  cron          1 files  7 findings
+
+tests/fixtures/Dockerfile
+     1  N  LYR106  no HEALTHCHECK; an orchestrator cannot tell a wedged process from a healthy one.   [dockerfile]
+     2  E  LYR301  remote content is piped straight into a shell. ▲ [dockerfile]
+     2  E  DRL008  a downloaded script is piped directly into an interpreter ▲ [container]
+     4  E  LYR401  'API_KEY' holds credential material by its name. ▲ [dockerfile]
+     4  E  DRL012  ENV API_KEY holds a literal value that will be visible in the image config ▲ [container]
+     5  E  DRL003  final USER is `root` ▲ [container]
+     5  W  LYR104  switches to 'root'. ▲ [dockerfile]
+```
+
+`▲` means **corroborated**: two engines that share no code, no parser and no
+rule table flagged the same byte position. In a review you read that line first.
+
+## Why this exists
+
+Rule quality is a solved-ish problem — `checkov`, `trivy`, `gitleaks` and
+`zizmor` are excellent. What is still missing is the **last mile**:
+
+- you have twelve single-purpose auditors and no single command,
+- each one has its own output format, so nothing can be gated on together,
+- running them all in CI costs twelve steps and twelve artifacts,
+- and an AI agent gets twelve MCP servers and several hundred tools to choose from.
+
+`seclint` is deliberately not another rule engine. It is the dispatcher, the
+merge layer and the one tool an agent can call.
+
+## Quick start
+
+```bash
+# from a checkout, nothing to install
+PYTHONPATH=src:vendor python3 -m seclint scan .
+
+# or install it
+pipx install seclint
+seclint scan .
+```
+
+No third-party dependencies, at any layer. The engines are vendored source, the
+SARIF merger is standard library only.
+
+```bash
+seclint scan .                                   # text report
+seclint scan . --format sarif -o seclint.sarif   # GitHub code scanning input
+seclint scan . --format json                     # machine readable
+seclint scan . --fail-on error --quiet           # CI gate, exit code only
+seclint scan . --only container --only sshd      # restrict engines
+seclint engines                                  # what is installed, what it claims
+seclint doctor                                   # does every engine import
+seclint mcp                                      # MCP server on stdio
+```
+
+Exit codes: `0` clean at or above the `--fail-on` level, `1` findings at or
+above it, `2` usage error (typo'd engine name fails loudly instead of silently
+scanning nothing).
+
+## Engines
+
+| name | package | claims | scope |
+| --- | --- | --- | --- |
+| `dockerfile` | [layerlint](https://github.com/xuange-hu/layerlint) | Dockerfile, Containerfile | per file |
+| `container` | [docklint](https://github.com/xuange-hu/docklint) | Dockerfile, compose, `.dockerignore` | whole tree |
+| `sshd` | [sshdguard](https://github.com/xuange-hu/sshdguard) | `sshd_config` and friends | per file |
+| `cron` | [cronlint](https://github.com/xuange-hu/cronlint) | `crontab`, `/etc/cron.d/*` | per file |
+
+Four shipped, more in [docs/ROADMAP.md](docs/ROADMAP.md). Adding one is a copy of
+the package into `vendor/` plus one row in `registry.py` — see
+[docs/engines.md](docs/engines.md).
+
+Two engines here read the same `Dockerfile` on purpose. That overlap is what
+makes corroboration real today rather than a promise.
+
+## How it works
+
+```
+scan ──► discover.walk        one tree walk, noise directories skipped
+     ──► registry.select     file name decides the owner
+     ──► runner.run_all      one subprocess per file, engines in parallel
+     ──► sarif.merge         dedupe within an engine, corroborate across engines
+     ──► report              text · json · sarif, plus the exit code
+```
+
+Three decisions worth knowing:
+
+**Engines are never imported.** They are invoked as `python -m <pkg> scan …`,
+so a crash, a hang or a bad `sys.exit` in one auditor costs one file, not the
+run. It also means any engine can be upgraded on its own schedule.
+
+**URIs are re-anchored before merging.** `layerlint` prints a bare file name,
+`docklint` prints paths relative to the directory it scanned. Both are right and
+neither can be merged directly, so the dispatcher rewrites every URI from the
+path it actually passed in. Without this step corroboration silently reports
+zero — there is a test for exactly that ([`tests/test_cli.py`](tests/test_cli.py)).
+
+**Deduplication and corroboration are different operations.** Two findings from
+one engine with the same rule, file, line and message are one finding. Two
+findings from two engines on the same file and line are two findings, marked
+`corroborated`. Flattening those together would delete the most useful signal
+in the report.
+
+## GitHub Actions
+
+```yaml
+- uses: xuange-hu/seclint@v1
+  with:
+    path: .
+    fail-on: error
+    format: sarif
+    output: seclint.sarif
+
+- uses: github/codeql-action/upload-sarif@v3
+  if: always()
+  with:
+    sarif_file: seclint.sarif
+```
+
+## MCP
+
+One server, three tools, instead of one server per auditor:
+
+```bash
+seclint mcp
+```
+
+- `seclint_scan` — audit a path, return a summary and every finding with the
+  engine that reported it and whether it was corroborated
+- `seclint_engines` — what is in the fleet and what each one claims
+- `seclint_explain` — why a specific rule fired and how to fix it
+
+Both newline-delimited and `Content-Length` framing are handled, so it works with
+clients that speak either.
+
+## What this is not
+
+- **Not a new rule set.** Rule depth belongs to the upstream engines; `seclint`
+  ships no rules of its own.
+- **Not a replacement for `trivy` or `checkov`.** It is the layer that runs
+  whatever you already trust and gives you one gate.
+- **Corroboration needs overlap.** With only non-overlapping engines it degrades
+  to a clean union — useful, but not the point. Adding a second engine per
+  category is what makes it pay off.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+中文说明见 [README_CN.md](README_CN.md)。

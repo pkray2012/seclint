@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "seclint"
+version = "0.1.0"
+description = "One command that runs every config auditor in the fleet and merges the evidence into a single SARIF report."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "xuange-hu" }]
+keywords = [
+  "security",
+  "audit",
+  "sarif",
+  "static-analysis",
+  "devsecops",
+  "configuration",
+  "mcp",
+  "zero-dependencies",
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Intended Audience :: System Administrators",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Security",
+  "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.scripts]
+seclint = "seclint.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/xuange-hu/seclint"
+Issues = "https://github.com/xuange-hu/seclint/issues"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src", "vendor"]
+include = ["seclint*", "layerlint*", "docklint*", "sshdguard*", "cronlint*"]

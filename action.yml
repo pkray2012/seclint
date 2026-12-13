@@ -1,0 +1,78 @@
+name: seclint
+description: Run every vendored config auditor and merge the evidence into one SARIF report
+author: xuange-hu
+
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  path:
+    description: File or directory to audit
+    required: false
+    default: .
+  fail-on:
+    description: Level that fails the job (note, warning, error, none)
+    required: false
+    default: error
+  format:
+    description: Report format (text, json, sarif)
+    required: false
+    default: sarif
+  output:
+    description: Where to write the report; empty means stdout only
+    required: false
+    default: seclint.sarif
+  only:
+    description: Comma separated engine names to restrict the scan to
+    required: false
+    default: ""
+  version:
+    description: seclint version to install (blank means latest)
+    required: false
+    default: ""
+
+outputs:
+  exit-code:
+    description: seclint exit code (0 clean, 1 findings at or above fail-on, 2 usage error)
+    value: ${{ steps.scan.outputs.code }}
+  report:
+    description: Path to the written report, empty when output was not set
+    value: ${{ inputs.output }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Install seclint
+      shell: bash
+      run: |
+        if [ -n "${{ inputs.version }}" ]; then
+          pip install "seclint==${{ inputs.version }}"
+        else
+          pip install seclint
+        fi
+
+    - name: Scan
+      id: scan
+      shell: bash
+      run: |
+        set +e
+        args=(scan "${{ inputs.path }}" --format "${{ inputs.format }}" --fail-on "${{ inputs.fail-on }}")
+        if [ -n "${{ inputs.output }}" ]; then
+          args+=(-o "${{ inputs.output }}")
+        fi
+        if [ -n "${{ inputs.only }}" ]; then
+          IFS=',' read -ra engines <<< "${{ inputs.only }}"
+          for engine in "${engines[@]}"; do
+            args+=(--only "$engine")
+          done
+        fi
+        seclint "${args[@]}"
+        code=$?
+        echo "code=$code" >> "$GITHUB_OUTPUT"
+        exit $code
