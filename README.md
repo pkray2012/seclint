@@ -45,6 +45,22 @@ table flagged the same byte position. Line 8 is the interesting one —
 `DB_PASSWORD: ...`, and lines 4 and 6 get a second opinion too. In a review you
 read the corroborated lines first, and the 13 notes last.
 
+## How this differs from the scanner you already run
+
+Checkov, Trivy and zizmor are better than this at what they do, and if one of
+them already covers your files, use it. The difference is the shape of the
+output:
+
+| | one tool, many checks | seclint |
+|---|---|---|
+| rule logic | reimplemented from scratch | the existing single-purpose auditors, unmodified |
+| a finding | one tool's opinion | marked when two engines agree on file + line |
+| adding a check | patch the monolith | vendor a package, add one registry line |
+| trust | read the whole tool | read ~300 lines per engine |
+
+You get fewer rules than a monolith and a smaller install; what you get instead
+is a second opinion on every finding, printed next to the first one.
+
 ## Why this exists
 
 Full argument, including what this tool does *not* do better than trivy or checkov: [docs/WHY.md](docs/WHY.md).
@@ -66,10 +82,20 @@ merge layer and the one tool an agent can call.
 # from a checkout, nothing to install
 PYTHONPATH=src:vendor python3 -m seclint scan .
 
-# or install it
-pipx install seclint
+# or install it — not on PyPI yet, so install from the repo
+pip install "git+https://github.com/xuange-hu/seclint@v1"
 seclint scan .
 ```
+
+In CI, the action installs itself from its own checkout:
+
+```yaml
+- uses: xuange-hu/seclint@v1
+  with:
+    fail-on: error
+```
+
+More recipes: [docs/ADOPTION.md](docs/ADOPTION.md).
 
 No third-party dependencies, at any layer. The engines are vendored source, the
 SARIF merger is standard library only.
