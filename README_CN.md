@@ -101,6 +101,19 @@ seclint scan . --baseline .seclint-baseline.json --fail-on error        # 从此
 指纹由"规则 + 文件 + 消息"组成，**不含行号**，所以格式化或插入几行不会让整个 baseline 复活。
 把这个 JSON 提交进仓，像其他文件一样在 PR 里审阅。
 
+## 在行内批准单条问题
+
+确实有意为之的问题，在那一行写明理由：
+
+```cron
+* * * * * /usr/local/bin/run  # seclint: ignore CRN023 -- intentional heartbeat
+```
+
+注释会屏蔽本行上列出的规则（逗号或空格分隔）；如果这一行只有注释，它也作用于下一行
+（Dockerfile 的 `ENV` 这类写不了行尾注释的格式需要）。`--` 之后的理由是必填的：没有理由的
+屏蔽不生效，并以 `SECLINT001` 报告出来。被屏蔽的问题不计入 `--fail-on`，其余照常；文本报告
+最后一行是 `N suppressed`，屏蔽不会悄悄堆积。
+
 ## 三个关键设计
 
 **引擎从不被 import。** 一律用 `python -m <pkg> scan …` 调起子进程，一个审计器崩溃、卡死
@@ -117,7 +130,7 @@ seclint scan . --baseline .seclint-baseline.json --fail-on error        # 从此
 
 ## 它不是什么
 
-- **不是新规则集**：规则深度属于上游引擎，`seclint` 自己不写规则。
+- **不是新规则集**：规则深度属于上游引擎，`seclint` 自己只有一条 `SECLINT001`（没写理由的屏蔽注释）。
 - **不替代 trivy / checkov**：它是"把你已经信任的东西一起跑、并给一个门禁"的那一层。
 - **互证需要重叠**：只有互不重叠的引擎时，它退化成一次干净的并集——有用，但不是重点。
 

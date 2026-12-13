@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Inline suppression: `# seclint: ignore CRN023 -- reason` on a finding's line
+  (or alone on the line above it) approves that rule there. The reason is
+  required; a suppression without one suppresses nothing and is reported as
+  `SECLINT001`. `--fail-on` still sees every unsuppressed finding, the text
+  report ends with `N suppressed`, and the JSON summary carries
+  `inline_suppressed`.
+
 ## 0.4.3 — 2026-12-14
 
 - The composite action installs **from its own checkout** instead of `pip install

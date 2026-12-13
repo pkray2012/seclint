@@ -106,9 +106,10 @@ guessing. A scanner that silently misreads a file reports on a file nobody has.
   one opinion, so corroboration cannot happen there at all.
 - The overlap is thin outside containers: three engines meet on a Dockerfile and
   a compose file, one on everything else.
-- Baseline handling treats every accepted finding the same, because there is no
-  suppression comment yet — the reason an accepted finding exists lives in the
-  commit message, not next to the line.
+- Baseline handling treats every accepted finding the same — the reason a
+  baselined finding exists lives in the commit message, not next to the line.
+  An inline `# seclint: ignore RULE -- reason` comment is the alternative when
+  the reason matters.
 - No PyPI release yet, so installation is a git URL. That is a real adoption tax
   and it is next on the roadmap.
 

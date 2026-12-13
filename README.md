@@ -164,6 +164,22 @@ A finding is identified by rule, file and message — **not** by line, so
 reformatting a file or inserting a line above does not resurrect the whole
 baseline. Commit the JSON, review it in pull requests like any other file.
 
+## Approving one finding at its line
+
+When a finding is intended, say so next to the line, with a reason:
+
+```cron
+* * * * * /usr/local/bin/run  # seclint: ignore CRN023 -- intentional heartbeat
+```
+
+The comment suppresses the named rules (comma or space separated) on its own
+line; a line holding only the comment also covers the line below it, for
+formats such as a Dockerfile `ENV` that have no room for a trailing comment.
+The reason after `--` is required: a suppression without one suppresses nothing
+and is reported as `SECLINT001`. Suppressed findings do not count towards
+`--fail-on`, everything else still does, and the text report ends with
+`N suppressed` so approvals cannot rot silently.
+
 ## How it works
 
 ```
@@ -229,15 +245,16 @@ clients that speak either.
 ## What this is not
 
 - **Not a new rule set.** Rule depth belongs to the upstream engines; `seclint`
-  ships no rules of its own.
+  ships no rules of its own beyond `SECLINT001`, which flags a suppression
+  comment that gives no reason.
 - **Not a replacement for `trivy` or `checkov`.** It is the layer that runs
   whatever you already trust and gives you one gate.
 - **Corroboration needs overlap.** With only non-overlapping engines it degrades
   to a clean union — useful, but not the point. Adding a second engine per
   category is what makes it pay off.
 - **The baseline is a blunt instrument.** It accepts a whole finding, not a
-  reason. If you need "why is this accepted", the suppression comments in
-  [docs/ROADMAP.md](docs/ROADMAP.md) are the next step.
+  reason. If you need "why is this accepted", use an inline
+  `# seclint: ignore RULE -- reason` comment instead.
 
 ## License
 

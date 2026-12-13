@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import registry, report, runner
+from . import registry, report, runner, suppress
 from .__about__ import __version__
 from .discover import plan
 from .sarif import merge, relativize
@@ -73,11 +73,12 @@ def _tool_scan(arguments: dict[str, Any]) -> dict[str, Any]:
     runs = runner.run_all(buckets, engines, root=root)
     documents = [(item.engine.name, relativize(item.run, Path.cwd())) for item in runs if item.run]
     document = merge(documents, version=__version__)
+    inline = suppress.apply(document, {path for files in buckets.values() for path in files}, Path.cwd())
     rows = [
         {"engine": item.engine.name, "files": item.file_count, "error": item.error}
         for item in runs
     ]
-    payload = report.to_json(document, rows, __version__)
+    payload = report.to_json(document, rows, __version__, inline=inline)
     payload["considered"] = considered
     payload["matched"] = matched
     payload["fail_on"] = arguments.get("fail_on", "error")

@@ -11,7 +11,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import baseline, registry, report, runner
+from . import baseline, registry, report, runner, suppress
 from .__about__ import __version__
 from .discover import plan
 from .sarif import merge, relativize
@@ -63,6 +63,8 @@ def command_scan(args: argparse.Namespace) -> int:
 
     documents = [(item.engine.name, relativize(item.run, Path.cwd())) for item in runs if item.run]
     document = merge(documents, version=__version__)
+    scanned = {path for files in buckets.values() for path in files}
+    inline = suppress.apply(document, scanned, Path.cwd())
 
     suppressed = 0
     if args.write_baseline:
@@ -78,9 +80,9 @@ def command_scan(args: argparse.Namespace) -> int:
     if args.format == "sarif":
         text = json.dumps(document, indent=2, ensure_ascii=False)
     elif args.format == "json":
-        text = json.dumps(report.to_json(document, rows, __version__), indent=2, ensure_ascii=False)
+        text = json.dumps(report.to_json(document, rows, __version__, inline=inline), indent=2, ensure_ascii=False)
     else:
-        text = report.to_text(document, rows, __version__, matched, considered, suppressed)
+        text = report.to_text(document, rows, __version__, matched, considered, suppressed, inline)
 
     if args.output:
         Path(args.output).write_text(text + "\n", encoding="utf-8")

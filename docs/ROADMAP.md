@@ -23,7 +23,7 @@ it, not by what is easiest.
 - [x] **`tlslint` on certificates** (`*.pem`, `*.crt`, `*.der`), offline.
 - [ ] **`envlint` on `.env` files**, so the remaining category gets the same
   treatment.
-- [ ] **Inline suppression comments.** `# seclint: ignore CRN023 -- reason`,
+- [x] **Inline suppression comments.** `# seclint: ignore CRN023 -- reason`,
   with the reason required and the suppression counted in the summary so it
   cannot rot silently.
 - [ ] **GitHub Action on the marketplace.** `action.yml` exists; it needs a

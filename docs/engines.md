@@ -68,7 +68,9 @@ corroboration fire, and users should know which pairs can produce `▲`.
 
 ## What it will not do
 
-- It will not tune or suppress your rules. Suppression belongs in your engine's
-  own ignore mechanism, invoked through your `command` template.
+- It will not tune your rules. Beyond an inline
+  `# seclint: ignore RULE -- reason` comment, which `seclint` applies after the
+  merge, suppression belongs in your engine's own ignore mechanism, invoked
+  through your `command` template.
 - It will not merge findings from the same engine with different rule ids. Two
   rules on one line are two findings, on purpose.

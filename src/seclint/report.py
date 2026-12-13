@@ -41,7 +41,13 @@ def findings_rows(findings: list[dict]) -> list[dict]:
 
 
 def to_text(
-    document: dict, engine_rows: list[dict], version: str, matched: int, considered: int, suppressed: int = 0
+    document: dict,
+    engine_rows: list[dict],
+    version: str,
+    matched: int,
+    considered: int,
+    suppressed: int = 0,
+    inline: int = 0,
 ) -> str:
     rows = findings_rows(document["runs"][0]["results"])
     summary = summarise(document)
@@ -58,6 +64,7 @@ def to_text(
     if not rows:
         out.append("")
         out.append("no findings")
+        out.append(f"{inline} suppressed")
         return "\n".join(out)
 
     current = None
@@ -86,10 +93,11 @@ def to_text(
     )
     if suppressed:
         out.append(f"{suppressed} accepted by the baseline, not reported")
+    out.append(f"{inline} suppressed")
     return "\n".join(out)
 
 
-def to_json(document: dict, engine_rows: list[dict], version: str, suppressed: int = 0) -> dict:
+def to_json(document: dict, engine_rows: list[dict], version: str, suppressed: int = 0, inline: int = 0) -> dict:
     rows = findings_rows(document["runs"][0]["results"])
     summary = summarise(document)
     return {
@@ -102,6 +110,7 @@ def to_json(document: dict, engine_rows: list[dict], version: str, suppressed: i
             "max_level": summary["max_level"],
             "files": len(summary["files"]),
             "suppressed": suppressed,
+            "inline_suppressed": inline,
         },
         "engines": engine_rows,
         "findings": rows,
