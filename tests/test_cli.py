@@ -15,10 +15,12 @@ def run(*args, cwd=None):
     env = os.environ.copy()
     env["PYTHONPATH"] = os.pathsep.join([str(ROOT / "src"), str(ROOT / "vendor")])
     env["NO_COLOR"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
     return subprocess.run(
         [sys.executable, "-m", "seclint", *args],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         env=env,
         cwd=cwd or ROOT,
         timeout=180,
@@ -116,11 +118,13 @@ class Mcp(unittest.TestCase):
         )
         env = os.environ.copy()
         env["PYTHONPATH"] = os.pathsep.join([str(ROOT / "src"), str(ROOT / "vendor")])
+        env["PYTHONIOENCODING"] = "utf-8"
         finished = subprocess.run(
             [sys.executable, "-m", "seclint", "mcp"],
             input=messages + "\n",
             capture_output=True,
             text=True,
+            encoding="utf-8",
             env=env,
             timeout=180,
         )
