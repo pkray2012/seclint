@@ -79,4 +79,8 @@ jobs:
           /tmp/venv/bin/pip install dist/*.whl
           cd /tmp
           /tmp/venv/bin/seclint engines
-          /tmp/venv/bin/seclint scan "$GITHUB_WORKSPACE/tests/fixtures" --fail-on none
+          # A wheel missing a vendored engine degrades quietly; assert all six shipped.
+          /tmp/venv/bin/seclint scan "$GITHUB_WORKSPACE/tests/fixtures" --fail-on none | tee /tmp/out.txt
+          grep -q "6 engines" /tmp/out.txt
+          test "$(/tmp/venv/bin/seclint scan "$GITHUB_WORKSPACE/tests/fixtures" --format json --fail-on none \
+            | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["engines"]))')" = "6"

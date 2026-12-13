@@ -18,9 +18,10 @@ it, not by what is easiest.
 
 ## Next — 0.3 (highest value first)
 
-- [ ] **Wider overlap.** Three engines meet on a Dockerfile today; `tlslint`
-  against nginx/caddy configs and `envlint` against `.env` files would give the
-  other categories the same triangulation.
+- [x] **Wider overlap.** Compose joined Dockerfile in having three engines that
+  can triangulate on one line (`docklint`, `composelint`, `secretsweep`).
+- [ ] **`tlslint` on nginx/caddy configs and `envlint` on `.env` files**, so the
+  remaining categories get the same treatment.
 - [ ] **Inline suppression comments.** `# seclint: ignore CRN023 -- reason`,
   with the reason required and the suppression counted in the summary so it
   cannot rot silently.

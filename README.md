@@ -15,29 +15,31 @@ together and tells you **which findings two independent parsers agree on**.
 
 ```console
 $ seclint scan .
-seclint 0.2.0 · 5 engines · 3 files considered · 4 matched
-  secrets       1 files  1 findings
-  dockerfile    1 files  6 findings
-  container     1 files  3 findings
-  sshd          1 files  6 findings
-  cron          1 files  7 findings
+seclint 0.3.0 · 6 engines · 4 files considered · 6 matched
+  secrets       2 files   2 findings
+  dockerfile    1 files   6 findings
+  container     2 files  10 findings
+  compose       1 files   8 findings
+  sshd          1 files   6 findings
+  cron          1 files   7 findings
 
-tests/fixtures/Dockerfile
-     1  N  LYR106   no HEALTHCHECK; an orchestrator cannot tell a wedged process from a healthy one.   [dockerfile]
-     2  E  LYR301   remote content is piped straight into a shell. ▲ [dockerfile]
-     2  E  DRL008   a downloaded script is piped directly into an interpreter ▲ [container]
-     3  E  LYR401   'DB_PASSWORD' holds credential material by its name. ▲ [dockerfile]
-     3  E  DRL012   ENV DB_PASSWORD holds a literal value that will be visible in the image config ▲ [container]
-     3  N  db-password-assignment  Database password assignment (entropy=3.68, masked=Sup3***); but... ▲ [secrets]
-     4  E  DRL003   final USER is `root` ▲ [container]
+tests/fixtures/docker-compose.yml
+     4  E  DRC001   service `api` is privileged: all capabilities and host devices ▲ [container]
+     4  E  CMP001   `privileged: true` gives the container every capability and every host device ▲ [compose]
+     6  E  DRC004   service `api` mounts the Docker socket; that is root on the host ▲ [container]
+     6  E  CMP002   the host runtime socket is mounted (/var/run/docker.sock) ▲ [compose]
+     8  E  DRC007   service `api` sets DB_PASSWORD to a literal value ▲ [container]
+     8  E  CMP009   `DB_PASSWORD` holds a literal secret in the compose file ▲ [compose]
+     8  N  db-password-assignment  Database password assignment (entropy=3.68) ▲ [secrets]
 
-23 findings (13 error, 5 warning, 5 note) · 7 corroborated · max error
+39 findings (19 error, 7 warning, 13 note) · 22 corroborated · max error
 ```
 
 `▲` means **corroborated**: engines that share no code, no parser and no rule
-table flagged the same byte position. Line 3 is the interesting one — three
-independent auditors (`layerlint`, `docklint`, `secretsweep`) all object to the
-same `ENV DB_PASSWORD`. In a review you read that line first.
+table flagged the same byte position. Line 8 is the interesting one —
+`docklint`, `composelint` and `secretsweep` all object to the same
+`DB_PASSWORD: ...`, and lines 4 and 6 get a second opinion too. In a review you
+read the corroborated lines first, and the 13 notes last.
 
 ## Why this exists
 
@@ -87,17 +89,19 @@ scanning nothing).
 | --- | --- | --- | --- |
 | `dockerfile` | [layerlint](https://github.com/xuange-hu/layerlint) | Dockerfile, Containerfile | per file |
 | `container` | [docklint](https://github.com/xuange-hu/docklint) | Dockerfile, compose, `.dockerignore` | whole tree |
+| `compose` | [composelint](https://github.com/xuange-hu/composelint) | `docker-compose*.yml`, `compose*.yml` | per file |
 | `secrets` | [secretsweep](https://github.com/xuange-hu/secretsweep) | every text file | whole tree |
 | `sshd` | [sshdguard](https://github.com/xuange-hu/sshdguard) | `sshd_config` and friends | per file |
 | `cron` | [cronlint](https://github.com/xuange-hu/cronlint) | `crontab`, `/etc/cron.d/*` | per file |
 
-Five shipped, more in [docs/ROADMAP.md](docs/ROADMAP.md). Adding one is a copy of
+Six shipped, more in [docs/ROADMAP.md](docs/ROADMAP.md). Adding one is a copy of
 the package into `vendor/` plus one row in `registry.py` — see
 [docs/engines.md](docs/engines.md).
 
-The overlap is on purpose. `layerlint` and `docklint` both read Dockerfiles,
-`secretsweep` reads all of them, and that is what makes corroboration a measured
-fact rather than a promise.
+The overlap is on purpose, and it now spans two formats. Three engines read a
+Dockerfile (`layerlint`, `docklint`, `secretsweep`) and three read a compose
+file (`docklint`, `composelint`, `secretsweep`). That is what makes corroboration
+a measured fact rather than a promise.
 
 ## Adopting it on a repo that already fails
 

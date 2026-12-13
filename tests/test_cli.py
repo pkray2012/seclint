@@ -31,7 +31,7 @@ class Scan(unittest.TestCase):
     def test_text_report_names_every_engine(self):
         finished = run("scan", str(FIXTURES), "--fail-on", "none")
         self.assertEqual(finished.returncode, 0, finished.stderr)
-        for engine in ("dockerfile", "container", "secrets", "sshd", "cron"):
+        for engine in ("dockerfile", "container", "compose", "secrets", "sshd", "cron"):
             self.assertIn(engine, finished.stdout)
 
     def test_exit_code_follows_fail_on(self):
@@ -42,7 +42,7 @@ class Scan(unittest.TestCase):
         finished = run("scan", str(FIXTURES), "--format", "json", "--fail-on", "none")
         payload = json.loads(finished.stdout)
         self.assertGreater(payload["summary"]["total"], 0)
-        self.assertEqual({row["engine"] for row in payload["engines"]}, {"dockerfile", "container", "secrets", "sshd", "cron"})
+        self.assertEqual({row["engine"] for row in payload["engines"]}, {"dockerfile", "container", "compose", "secrets", "sshd", "cron"})
         first = payload["findings"][0]
         self.assertTrue({"engine", "rule", "level", "uri", "line", "message"} <= set(first))
 
@@ -70,7 +70,19 @@ class Scan(unittest.TestCase):
         flagged = [item for item in payload["findings"] if item.get("corroborated")]
         self.assertTrue(flagged)
         self.assertTrue(any(len(item["corroboration"]) >= 3 for item in flagged), "three engines should agree on the credential line")
-        self.assertEqual({item["uri"] for item in flagged}, {"tests/fixtures/Dockerfile"})
+        self.assertEqual({item["uri"] for item in flagged},
+                         {"tests/fixtures/Dockerfile", "tests/fixtures/docker-compose.yml"})
+        secret_line = [
+            item for item in flagged
+            if item["uri"] == "tests/fixtures/docker-compose.yml" and item["line"] == 8
+        ]
+        self.assertEqual(len(secret_line), 3, "one finding per engine, all on line 8")
+        for item in secret_line:
+            self.assertEqual(
+                set(item["corroboration"]),
+                {"compose", "container", "secrets"},
+                "each finding must list all three engines",
+            )
 
     def test_unknown_engine_fails_loudly(self):
         finished = run("scan", str(FIXTURES), "--only", "nope")
@@ -96,7 +108,7 @@ class Engines(unittest.TestCase):
     def test_engine_list_includes_patterns(self):
         payload = json.loads(run("engines", "--json").stdout)
         names = {row["name"] for row in payload}
-        self.assertEqual(names, {"dockerfile", "container", "secrets", "sshd", "cron"})
+        self.assertEqual(names, {"dockerfile", "container", "compose", "secrets", "sshd", "cron"})
         self.assertTrue(all(row["installed"] for row in payload))
 
 

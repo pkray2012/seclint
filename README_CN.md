@@ -73,15 +73,16 @@ seclint mcp                                      # stdio 上的 MCP server
 | --- | --- | --- | --- |
 | `dockerfile` | layerlint | Dockerfile、Containerfile | 单文件 |
 | `container` | docklint | Dockerfile、compose、`.dockerignore` | 整棵树 |
+| `compose` | composelint | `docker-compose*.yml`、`compose*.yml` | 单文件 |
 | `secrets` | secretsweep | 所有文本文件 | 整棵树 |
 | `sshd` | sshdguard | `sshd_config` 及其变体 | 单文件 |
 | `cron` | cronlint | `crontab`、`/etc/cron.d/*` | 单文件 |
 
-已接入 5 个，路线见 [docs/ROADMAP.md](docs/ROADMAP.md)。新增一个引擎 = 把包复制进
+已接入 6 个，路线见 [docs/ROADMAP.md](docs/ROADMAP.md)。新增一个引擎 = 把包复制进
 `vendor/` + 在 `registry.py` 加一行，见 [docs/engines.md](docs/engines.md)。
 
-重叠是故意的：`layerlint` 与 `docklint` 都读 Dockerfile，`secretsweep` 读所有文件，这让
-"互证"是实测结果，而不是一句承诺。
+重叠是故意的，而且现在跨两种格式：三支引擎读 Dockerfile（layerlint / docklint / secretsweep），
+三支读 compose 文件（docklint / composelint / secretsweep）。这让"互证"是实测结果，而不是承诺。
 
 ## 在"已经一堆问题"的仓库上落地
 

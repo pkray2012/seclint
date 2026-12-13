@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0 — 2026-12-14
+
+**Two formats now get three opinions, not one.**
+
+- `compose` engine: `composelint` vendored. It brings fifteen rules of its own —
+  privileged containers, mounted runtime sockets, bind-mounted `/etc`, database
+  ports on `0.0.0.0` — and a YAML reader that keeps line numbers.
+- Cross-engine corroboration is no longer a Dockerfile story: on a compose file,
+  `docklint`, `composelint` and `secretsweep` independently object to the same
+  `DB_PASSWORD` line. 22 of 39 findings on the fixtures are corroborated.
+- The corroboration test now asserts the exact engine set behind a line, so a
+  future engine cannot quietly drop out of the agreement.
+
 ## 0.2.0 — 2026-12-14
 
 **Three engines now agree on the same line, and a real repository can adopt the gate.**

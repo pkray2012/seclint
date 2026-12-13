@@ -78,6 +78,15 @@ ENGINES: tuple[Engine, ...] = (
         upstream="https://github.com/xuange-hu/docklint",
     ),
     Engine(
+        name="compose",
+        module="composelint",
+        patterns=("docker-compose*.yml", "docker-compose*.yaml", "compose*.yml", "compose*.yaml"),
+        description="compose hardening: privileged, mounted sockets, host binds, plaintext secrets",
+        command=("scan", "{path}", "--format", "sarif", "--fail-on", "none"),
+        category="container",
+        upstream="https://github.com/xuange-hu/composelint",
+    ),
+    Engine(
         name="sshd",
         module="sshdguard",
         patterns=("sshd_config", "sshd_config.*", "*sshd_config"),
