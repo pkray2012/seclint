@@ -113,21 +113,36 @@ class Merge(unittest.TestCase):
 
 class Relativize(unittest.TestCase):
     def test_absolute_uri_becomes_relative(self):
-        import pathlib
+        import tempfile
+        from pathlib import Path
 
-        root = pathlib.Path("/repo")
-        doc = result("R1", 3)
-        doc["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] = "/repo/sub/Dockerfile"
-        sarif.relativize({"results": [doc]}, root)
-        self.assertEqual(doc["locations"][0]["physicalLocation"]["artifactLocation"]["uri"], "sub/Dockerfile")
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            target = root / "sub" / "Dockerfile"
+            target.parent.mkdir(parents=True)
+            target.write_text("FROM scratch\n", encoding="utf-8")
+            doc = result("R1", 3)
+            doc["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] = str(target)
+            sarif.relativize({"results": [doc]}, root)
+            self.assertEqual(
+                doc["locations"][0]["physicalLocation"]["artifactLocation"]["uri"],
+                "sub/Dockerfile",
+            )
 
     def test_uri_outside_root_is_kept_but_normalised(self):
-        import pathlib
+        import tempfile
+        from pathlib import Path
 
-        doc = result("R1", 3)
-        doc["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] = "/elsewhere\\x.txt"
-        sarif.relativize({"results": [doc]}, pathlib.Path("/repo"))
-        self.assertEqual(doc["locations"][0]["physicalLocation"]["artifactLocation"]["uri"], "/elsewhere/x.txt")
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as other:
+            outside = Path(other) / "x.txt"
+            outside.write_text("x\n", encoding="utf-8")
+            doc = result("R1", 3)
+            doc["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] = str(outside)
+            sarif.relativize({"results": [doc]}, Path(root))
+            self.assertEqual(
+                doc["locations"][0]["physicalLocation"]["artifactLocation"]["uri"],
+                outside.as_posix(),
+            )
 
 
 if __name__ == "__main__":
