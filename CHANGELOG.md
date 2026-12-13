@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2 — 2026-12-14
+
+- Vendored composelint 0.3.0: `<<: *anchor` merge keys and `extends:` are now
+  resolved, so a compose service that inherits `privileged: true` from a shared
+  base is reported inside `seclint scan` instead of passing as clean.
+
 ## 0.4.1 — 2026-12-14
 
 Two failures the 0.4.0 run found in CI, both worth naming:
