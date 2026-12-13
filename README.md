@@ -45,6 +45,20 @@ table flagged the same byte position. Line 8 is the interesting one —
 `DB_PASSWORD: ...`, and lines 4 and 6 get a second opinion too. In a review you
 read the corroborated lines first, and the 13 notes last.
 
+## At scale
+
+`docker/awesome-compose`, cloned shallow and scanned on one core:
+
+```text
+seclint scan /tmp/awc --fail-on none
+997 findings (179 error, 180 warning, 638 note) · 684 corroborated
+real 0m6.2s   ·  39 compose files, 35 Dockerfiles
+```
+
+Six seconds for a repository whose whole point is being copy-pasted. Most of the
+volume is notes; the errors are literal database passwords and published ports,
+which is what that repository is full of by design — a demo, not a deployment.
+
 ## How this differs from the scanner you already run
 
 Checkov, Trivy and zizmor are better than this at what they do, and if one of
