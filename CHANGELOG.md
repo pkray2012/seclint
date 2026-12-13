@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.3 — 2026-12-14
+
+- The composite action installs **from its own checkout** instead of `pip install
+  seclint`, which fails for anyone who has not published to PyPI. `uses:
+  xuange-hu/seclint@v0.4.3` now works on its own, on the ref you pinned.
+- New `.github/workflows/action.yml` runs the action against the fixtures the way
+  a stranger would, and asserts the SARIF is non-empty.
+- Optional `upload-sarif` input wires the report into code scanning.
+
 ## 0.4.2 — 2026-12-14
 
 - Vendored composelint 0.3.0: `<<: *anchor` merge keys and `extends:` are now

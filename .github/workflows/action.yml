@@ -1,0 +1,30 @@
+name: action
+
+# The action is the product for most users, so CI uses it the way a stranger
+# would: `uses:` against this checkout, no pip step of our own.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  composite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: scan
+        uses: ./
+        with:
+          path: tests/fixtures
+          fail-on: none
+          output: seclint.sarif
+      - name: Assert the action produced a report
+        run: |
+          test "${{ steps.scan.outputs.exit-code }}" = "0"
+          python - <<'PY'
+          import json
+          doc = json.load(open("seclint.sarif"))
+          results = doc["runs"][0]["results"]
+          assert results, "no results"
+          print(len(results), "results from the composite action")
+          PY

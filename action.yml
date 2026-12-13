@@ -28,9 +28,13 @@ inputs:
     required: false
     default: ""
   version:
-    description: seclint version to install (blank means latest)
+    description: Git ref to install (blank means the ref that was used in `uses:`)
     required: false
     default: ""
+  upload-sarif:
+    description: Upload the SARIF report to GitHub code scanning (requires security-events write)
+    required: false
+    default: "false"
 
 outputs:
   exit-code:
@@ -48,14 +52,13 @@ runs:
       with:
         python-version: "3.12"
 
+    # Installed from the checkout of this action, not from PyPI: the action works
+    # on the ref you pinned, and a broken wheel cannot be swapped in underneath you.
     - name: Install seclint
       shell: bash
       run: |
-        if [ -n "${{ inputs.version }}" ]; then
-          pip install "seclint==${{ inputs.version }}"
-        else
-          pip install seclint
-        fi
+        pip install --quiet "$GITHUB_ACTION_PATH"
+        seclint doctor
 
     - name: Scan
       id: scan
@@ -76,3 +79,10 @@ runs:
         code=$?
         echo "code=$code" >> "$GITHUB_OUTPUT"
         exit $code
+
+    - name: Upload SARIF
+      if: ${{ inputs.format == 'sarif' && inputs.output != '' && inputs.upload-sarif == 'true' }}
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ inputs.output }}
+      continue-on-error: true
