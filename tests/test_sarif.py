@@ -147,3 +147,28 @@ class Relativize(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class RuleMetadata(unittest.TestCase):
+    def test_duplicate_tags_are_removed(self):
+        """GitHub rejects a SARIF upload whose rule tags repeat."""
+        from seclint import sarif
+
+        rule = {"id": "X1", "properties": {"tags": ["docker", "docker", "security"]}}
+        self.assertEqual(sarif._dedupe_tags(rule)["properties"]["tags"], ["docker", "security"])
+
+    def test_merge_dedupes_tags_from_a_vendored_engine(self):
+        from seclint import sarif
+
+        payload = {
+            "runs": [
+                {
+                    "tool": {"driver": {"name": "e", "rules": [
+                        {"id": "R1", "properties": {"tags": ["a", "a", "b"]}}
+                    ]}},
+                    "results": [],
+                }
+            ]
+        }
+        document = sarif.merge([("e", payload)])
+        tags = document["runs"][0]["tool"]["driver"]["rules"][0]["properties"]["tags"]
+        self.assertEqual(tags, ["a", "b"])

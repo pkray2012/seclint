@@ -98,7 +98,7 @@ def merge(runs: list[tuple[str, dict]], tool_name: str = "seclint", version: str
             for rule in (run.get("tool", {}).get("driver", {}) or {}).get("rules", []) or []:
                 rule_id = rule.get("id")
                 if rule_id and rule_id not in seen_rules:
-                    seen_rules[rule_id] = rule
+                    seen_rules[rule_id] = _dedupe_tags(rule)
             for result in run.get("results", []) or []:
                 properties = result.setdefault("properties", {})
                 properties.setdefault("engine", engine_name)
@@ -113,6 +113,22 @@ def merge(runs: list[tuple[str, dict]], tool_name: str = "seclint", version: str
     results.sort(key=lambda item: (_uri(item).lower(), _line(item), -LEVEL_ORDER.get(item.get("level", "none"), 0)))
     document["runs"][0]["results"] = results
     return document
+
+
+def _dedupe_tags(rule: dict) -> dict:
+    """Engines emit their own tags, and some emit the same tag twice.
+
+    The SARIF schema forbids duplicate array items, and GitHub's upload action
+    enforces it — a report rejected at upload is a report nobody reads.
+    """
+    tags = (rule.get("properties") or {}).get("tags")
+    if isinstance(tags, list):
+        seen: list[str] = []
+        for tag in tags:
+            if tag not in seen:
+                seen.append(tag)
+        rule["properties"]["tags"] = seen
+    return rule
 
 
 def corroborate(results: list[dict]) -> None:

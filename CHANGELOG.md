@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.1 — 2026-12-14
+
+Two failures the 0.4.0 run found in CI, both worth naming:
+
+- SARIF: `tlslint` emits a rule tag twice, and GitHub rejects a document whose
+  `properties.tags` repeats — the report was silently *not* uploaded. Merging now
+  dedupes tags, with a test.
+- The packaging job asserted "6 engines" from when there were six; it now runs
+  `seclint doctor`, which is the only command that imports every engine and exits
+  non-zero if one is missing. A count in a header is not a check.
+
 ## 0.4.0 — 2026-12-14
 
 - `tls` engine: `tlslint` vendored, auditing `.pem` / `.crt` / `.der` without a

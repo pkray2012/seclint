@@ -78,9 +78,10 @@ jobs:
           python -m venv /tmp/venv
           /tmp/venv/bin/pip install dist/*.whl
           cd /tmp
+          # A wheel missing a vendored engine degrades quietly: the registry
+          # still lists it, the scan just has one fewer opinion. `doctor` is the
+          # only command that actually imports every engine, so it is the check
+          # that matters here. It exits 1 if anything is MISSING.
+          /tmp/venv/bin/seclint doctor
           /tmp/venv/bin/seclint engines
-          # A wheel missing a vendored engine degrades quietly; assert all six shipped.
-          /tmp/venv/bin/seclint scan "$GITHUB_WORKSPACE/tests/fixtures" --fail-on none | tee /tmp/out.txt
-          grep -q "6 engines" /tmp/out.txt
-          test "$(/tmp/venv/bin/seclint scan "$GITHUB_WORKSPACE/tests/fixtures" --format json --fail-on none \
-            | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["engines"]))')" = "6"
+          /tmp/venv/bin/seclint scan "$GITHUB_WORKSPACE/tests/fixtures" --fail-on none
