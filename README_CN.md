@@ -12,24 +12,28 @@
 
 ```console
 $ seclint scan .
-seclint 0.2.0 · 5 engines · 3 files considered · 4 matched
-  secrets       1 files  1 findings
-  dockerfile    1 files  6 findings
-  container     1 files  3 findings
-  sshd          1 files  6 findings
-  cron          1 files  7 findings
+seclint 0.4.0 · 7 engines · 5 files considered · 7 matched
+  secrets       2 files   2 findings
+  dockerfile    1 files   6 findings
+  container     2 files  10 findings
+  compose       1 files   8 findings
+  tls           1 files   4 findings
+  sshd          1 files   6 findings
+  cron          1 files   7 findings
 
-tests/fixtures/Dockerfile
-     2  E  LYR301   remote content is piped straight into a shell. ▲ [dockerfile]
-     2  E  DRL008   a downloaded script is piped directly into an interpreter ▲ [container]
-     3  E  LYR401   'DB_PASSWORD' holds credential material by its name. ▲ [dockerfile]
-     3  E  DRL012   ENV DB_PASSWORD holds a literal value that will be visible in the image config ▲ [container]
-     3  N  db-password-assignment  Database password assignment (entropy=3.68) ▲ [secrets]
+tests/fixtures/docker-compose.yml
+     4  E  DRC001   service `api` is privileged: all capabilities and host devices ▲ [container]
+     4  E  CMP001   `privileged: true` gives the container every capability and every host device ▲ [compose]
+     8  E  DRC007   service `api` sets DB_PASSWORD to a literal value ▲ [container]
+     8  E  CMP009   `DB_PASSWORD` holds a literal secret in the compose file ▲ [compose]
+     8  N  db-password-assignment  Database password assignment (entropy=3.68) ▲ [secrets]
+
+43 findings (22 error, 7 warning, 14 note) · 22 corroborated · max error
 ```
 
 `▲` 表示**互证（corroborated）**：不共享任何代码、解析器和规则表的引擎，指向了同一个字节
-位置。第 3 行是最有意思的——`layerlint`、`docklint`、`secretsweep` 三个互相独立的审计器
-同时反对同一个 `ENV DB_PASSWORD`。评审时先看这一行。
+位置。第 8 行是最有意思的——`docklint`、`composelint`、`secretsweep` 三个互相独立的审计器
+同时反对同一个 `DB_PASSWORD`。评审时先看这一行。
 
 ## 为什么不直接用 checkov / trivy
 
